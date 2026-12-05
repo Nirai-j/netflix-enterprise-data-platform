@@ -32,5 +32,4 @@ resource "aws_rds_cluster_instance" "aurora" {
 
   engine = aws_rds_cluster.aurora.engine
 
-  publicly_accessible = true
 }
