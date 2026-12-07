@@ -24,19 +24,14 @@ resource "aws_dms_endpoint" "landing_target" {
   engine_name = "s3"
 
   s3_settings {
-
     bucket_name = var.bucket_name
-
     bucket_folder = "landing"
 
     service_access_role_arn = var.dms_s3_role_arn
 
+    data_format = "parquet"
 
     compression_type = "NONE"
-
-    csv_row_delimiter = "\n"
-
-    csv_delimiter = ","
 
     timestamp_column_name = "DMS_LOAD_TIME"
   }

@@ -7,8 +7,8 @@ resource "aws_s3_bucket_public_access_block" "landing" {
 
   bucket = aws_s3_bucket.landing.id
 
-  block_public_acls       = true
-  block_public_policy     = true
+  block_public_acls   = true
+  block_public_policy = true
 
   ignore_public_acls      = true
   restrict_public_buckets = true
@@ -41,40 +41,40 @@ resource "aws_s3_object" "landing_account" {
 
   bucket = aws_s3_bucket.landing.id
 
-  key    = "landing/account/"
+  key = "landing/account/"
 }
 
 resource "aws_s3_object" "landing_subscription" {
 
   bucket = aws_s3_bucket.landing.id
 
-  key    = "landing/subscription/"
+  key = "landing/subscription/"
 }
 
 resource "aws_s3_object" "landing_payment" {
 
   bucket = aws_s3_bucket.landing.id
 
-  key    = "landing/payment/"
+  key = "landing/payment/"
 }
 
 resource "aws_s3_object" "landing_content" {
 
   bucket = aws_s3_bucket.landing.id
 
-  key    = "landing/content/"
+  key = "landing/content/"
 }
 
 resource "aws_s3_object" "cdc" {
 
   bucket = aws_s3_bucket.landing.id
 
-  key    = "cdc/"
+  key = "cdc/"
 }
 
 resource "aws_s3_object" "checkpoints" {
 
   bucket = aws_s3_bucket.landing.id
 
-  key    = "checkpoints/"
+  key = "checkpoints/"
 }

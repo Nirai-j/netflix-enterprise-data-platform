@@ -24,6 +24,7 @@ Thumbs.db
 *.tfstate
 *.tfstate.*
 crash.log
+.terraform.lock.hcl.backup
 
 # Generated Data
 simulator/output/**/*.parquet
