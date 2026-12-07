@@ -29,6 +29,10 @@ module "aurora" {
   project_name = var.project_name
   environment  = var.environment
 
+  snapshot_identifier = "netflix-dev-aurora-before-cost-stop"
+
+  db_cluster_parameter_group_name = "netflix-dev-aurora-pg14-cdc"
+
   db_subnet_group_name = module.network.db_subnet_group_name
 
   security_group_id = module.network.aurora_security_group_id
