@@ -25,3 +25,10 @@ output "db_subnet_group_name" {
 
   value = aws_db_subnet_group.aurora.name
 }
+
+output "public_subnet_id" {
+  value = aws_subnet.public_a.id
+
+  # Anything placed in this subnet must wait until it can reach the internet.
+  depends_on = [aws_route_table_association.public_a]
+}

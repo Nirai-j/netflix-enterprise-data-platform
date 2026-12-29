@@ -1,0 +1,82 @@
+#!/bin/bash
+# Runs once, on first boot. Log: /var/log/cloud-init-output.log
+set -euxo pipefail
+
+# 2 GB of memory is tight for Kafka plus Connect, so add swap.
+dd if=/dev/zero of=/swapfile bs=1M count=2048
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+dnf install -y docker tar
+systemctl enable --now docker
+
+mkdir -p /opt/kafka-host/{data,config,plugins}
+
+cat > /opt/kafka-host/config/connect-worker.properties <<'EOF'
+${worker_config}
+EOF
+cat > /opt/kafka-host/config/s3-sink.properties <<'EOF'
+${sink_config}
+EOF
+
+curl -fsSL --retry 5 -o /tmp/s3-sink.tar '${connector_url}'
+echo '${connector_sha256}  /tmp/s3-sink.tar' | sha256sum -c -
+tar -xf /tmp/s3-sink.tar -C /opt/kafka-host/plugins
+rm /tmp/s3-sink.tar
+
+# The Kafka image runs as uid 1000.
+chown -R 1000:1000 /opt/kafka-host/data
+
+docker network create kafka
+
+# Port 9092 is published on the host's loopback only and is reached through an
+# SSM tunnel. Containers use kafka:29092.
+docker run -d --name kafka --hostname kafka --network kafka --restart unless-stopped \
+  --log-opt max-size=50m --log-opt max-file=3 \
+  -p 127.0.0.1:9092:9092 \
+  -v /opt/kafka-host/data:/var/lib/kafka/data \
+  -e KAFKA_HEAP_OPTS='-Xms384m -Xmx384m' \
+  -e KAFKA_NODE_ID=1 \
+  -e KAFKA_PROCESS_ROLES=broker,controller \
+  -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093 \
+  -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+  -e KAFKA_LISTENERS=INTERNAL://:29092,TUNNEL://:9092,CONTROLLER://:9093 \
+  -e KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka:29092,TUNNEL://localhost:9092 \
+  -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=INTERNAL:PLAINTEXT,TUNNEL:PLAINTEXT,CONTROLLER:PLAINTEXT \
+  -e KAFKA_INTER_BROKER_LISTENER_NAME=INTERNAL \
+  -e KAFKA_LOG_DIRS=/var/lib/kafka/data \
+  -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+  -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
+  -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
+  -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 \
+  -e KAFKA_LOG_RETENTION_HOURS=72 \
+  -e KAFKA_LOG_RETENTION_BYTES=1073741824 \
+  -e KAFKA_AUTO_CREATE_TOPICS_ENABLE=false \
+  ${kafka_image}
+
+topics() { docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 "$@"; }
+
+ready=false
+for _ in $(seq 60); do
+  if topics --list; then ready=true; break; fi
+  sleep 5
+done
+$ready
+
+for topic in playback.events search.events recommendation.events; do
+  topics --create --if-not-exists --topic "$topic" --partitions 3 --replication-factor 1
+done
+topics --create --if-not-exists --topic dlq.s3-events-sink --partitions 1 --replication-factor 1
+
+docker run -d --name connect --network kafka --restart unless-stopped \
+  --log-opt max-size=50m --log-opt max-file=3 \
+  -v /opt/kafka-host/config:/config:ro \
+  -v /opt/kafka-host/plugins:/plugins:ro \
+  -e KAFKA_HEAP_OPTS='-Xms256m -Xmx512m' \
+  -e LOG_DIR=/tmp/logs \
+  --entrypoint /opt/kafka/bin/connect-standalone.sh \
+  ${kafka_image} /config/connect-worker.properties /config/s3-sink.properties
+
+echo 'Kafka host setup finished'

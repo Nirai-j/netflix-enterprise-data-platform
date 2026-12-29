@@ -40,6 +40,8 @@ module "aurora" {
 
 
 module "dms" {
+  count = var.enable_dms ? 1 : 0
+
 
   source = "../../modules/dms"
 
@@ -59,4 +61,19 @@ module "dms" {
   bucket_name = module.s3.bucket_name
 
   dms_s3_role_arn = module.iam.dms_role_arn
+}
+
+module "kafka" {
+  source = "../../modules/kafka"
+  count  = var.enable_kafka ? 1 : 0
+
+  project_name = var.project_name
+  environment  = var.environment
+  aws_region   = var.aws_region
+
+  vpc_id           = module.network.vpc_id
+  public_subnet_id = module.network.public_subnet_id
+
+  bucket_name = module.s3.bucket_name
+  bucket_arn  = module.s3.bucket_arn
 }

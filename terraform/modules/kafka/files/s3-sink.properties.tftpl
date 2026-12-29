@@ -1,0 +1,23 @@
+name=s3-events-sink
+connector.class=io.aiven.kafka.connect.s3.AivenKafkaConnectS3SinkConnector
+tasks.max=1
+topics=playback.events,search.events,recommendation.events
+consumer.override.auto.offset.reset=earliest
+
+# No keys here: the connector uses the EC2 instance role.
+aws.s3.bucket.name=${bucket_name}
+aws.s3.region=${aws_region}
+
+# Folders use arrival time (UTC), not event_ts. Late events land in the hour they
+# arrived, and Bronze must read event_ts from the record.
+file.name.template=${events_prefix}/{{topic}}/year={{timestamp:unit=yyyy}}/month={{timestamp:unit=MM}}/day={{timestamp:unit=dd}}/hour={{timestamp:unit=HH}}/{{topic}}-{{partition:padding=true}}-{{start_offset:padding=true}}.jsonl.gz
+file.compression.type=gzip
+format.output.type=jsonl
+format.output.fields=key,value,offset,timestamp
+
+# Messages that are not valid JSON go to a separate topic instead of stopping the sink.
+errors.tolerance=all
+errors.deadletterqueue.topic.name=dlq.s3-events-sink
+errors.deadletterqueue.topic.replication.factor=1
+errors.deadletterqueue.context.headers.enable=true
+errors.log.enable=true
