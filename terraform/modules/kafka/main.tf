@@ -96,9 +96,10 @@ resource "aws_instance" "kafka" {
 
   tags = { Name = local.name }
 
-  # A newer Amazon Linux image must not silently rebuild the broker.
+  # Neither a newer Amazon Linux image nor stopping the host may rebuild the
+  # broker. A stopped host has no public IP, which Terraform reads as a change.
   lifecycle {
-    ignore_changes = [ami]
+    ignore_changes = [ami, associate_public_ip_address]
   }
 
   depends_on = [
