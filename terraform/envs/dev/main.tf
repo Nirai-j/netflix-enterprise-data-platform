@@ -23,13 +23,16 @@ module "iam" {
 }
 
 module "aurora" {
+  count = var.enable_aurora ? 1 : 0
 
   source = "../../modules/aurora"
 
   project_name = var.project_name
   environment  = var.environment
 
-  snapshot_identifier = "netflix-dev-aurora-before-cost-stop"
+  # Aurora is restored from this snapshot when enable_aurora is switched on.
+  # Change it only while Aurora is off: on a live cluster it forces a rebuild.
+  snapshot_identifier = "netflix-dev-aurora-20270101"
 
   db_cluster_parameter_group_name = "netflix-dev-aurora-pg14-cdc"
 
@@ -51,7 +54,7 @@ module "dms" {
 
   private_subnet_ids = module.network.private_subnet_ids
 
-  aurora_endpoint = module.aurora.cluster_endpoint
+  aurora_endpoint = one(module.aurora[*].cluster_endpoint)
 
   database_name = "netflix"
 
